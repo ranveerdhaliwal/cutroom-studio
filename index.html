@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Cutroom · Film studio</title>
+    <link rel="stylesheet" href="studio.css" />
+  </head>
+  <body>
+    <header>
+      <strong>◩ Cutroom</strong
+      ><input id="title" aria-label="Film title" maxlength="100" /><span
+        id="status"
+        role="status"
+      ></span
+      ><button id="save">Export project</button
+      ><button id="new">New project</button
+      ><button id="load">Open project</button>
+    </header>
+    <main>
+      <aside>
+        <div class="section">
+          <h2>Scenes</h2>
+          <button id="addScene" aria-label="Add scene">+</button>
+        </div>
+        <nav id="scenes"></nav>
+        <div class="tools">
+          <button id="earlier">Earlier</button><button id="later">Later</button
+          ><button id="removeScene">Remove scene</button>
+        </div>
+        <hr />
+        <button id="sfExample">Open SF example</button
+        ><button id="preview">▶ Preview rough cut</button
+        ><button id="handoff">Export Resolve timeline</button
+        ><button id="fountain">Export screenplay</button
+        ><button id="research">Import research selects</button>
+      </aside>
+      <article>
+        <div class="section">
+          <h1>Screenplay</h1>
+          <select id="element" aria-label="Screenplay element"></select>
+        </div>
+        <div class="paper" id="script"></div>
+        <p class="hint">
+          Enter continues the script · Tab changes element · Shift+Tab cycles
+          back
+        </p>
+        <datalist id="names"></datalist><datalist id="places"></datalist>
+        <div class="section">
+          <h1>Storyboard</h1>
+          <button id="addShot">+ Shot</button>
+        </div>
+        <div id="boards"></div>
+        <div class="tools">
+          <button id="coverage">Board missing cues</button
+          ><button id="matchCamera">Match previous camera</button>
+        </div>
+      </article>
+      <section class="inspector">
+        <div class="section">
+          <h2>Shot composition</h2>
+          <span id="shotNumber"></span>
+        </div>
+        <canvas
+          id="board"
+          width="768"
+          height="432"
+          aria-label="Shot drawing and perspective preview"
+        ></canvas>
+        <div class="tools">
+          <button id="ink">Draw</button><button id="undo">Undo stroke</button
+          ><button id="prop">Add actor</button
+          ><button id="model">Place OBJ</button>
+        </div>
+        <div id="camera"></div>
+        <button id="removeShot">Remove shot</button
+        ><label>Shot description<input id="caption" /></label
+        ><label>Script cue<select id="cue"></select></label
+        ><label>Footage<select id="asset"></select></label>
+        <div class="tools">
+          <button id="attach">Attach video</button
+          ><button id="source">Link source</button>
+        </div>
+        <label
+          >Resolve media path<input
+            id="path"
+            placeholder="G:\Film\shot.mp4" /></label
+        ><label
+          >Source in (seconds)<input
+            type="number"
+            id="start"
+            min="0"
+            step=".01" /></label
+        ><label
+          >Shot duration (seconds)<input
+            type="number"
+            id="duration"
+            min=".05"
+            step=".01"
+        /></label>
+        <label
+          ><span
+            ><input type="checkbox" id="audio" style="width: auto" /> Include
+            source audio in Resolve</span
+          ></label
+        >
+        <p id="rights"></p>
+      </section>
+    </main>
+    <dialog id="player">
+      <div class="section">
+        <h2>Rough cut</h2>
+        <button id="close">Close</button>
+      </div>
+      <div id="screen"></div>
+      <p id="playInfo"></p>
+      <div class="tools">
+        <button id="prev">Previous</button><button id="pause">Pause</button
+        ><button id="next">Next</button>
+      </div>
+    </dialog>
+    <input hidden type="file" id="file" />
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

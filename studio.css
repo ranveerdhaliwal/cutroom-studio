@@ -1,0 +1,308 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f5f3ed;
+  color: #192e2c;
+  font:
+    15px/1.5 "DM Sans",
+    system-ui,
+    sans-serif;
+}
+header,
+.section,
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+header {
+  padding: 16px 2vw;
+  background: #183632;
+  color: white;
+  flex-wrap: wrap;
+}
+header strong {
+  font-size: 24px;
+  letter-spacing: -1px;
+  margin-right: 2vw;
+}
+header input {
+  width: min(23vw, 320px);
+  color: white;
+  background: transparent;
+  border-color: #65847b;
+}
+#status {
+  margin-left: auto;
+  font-size: 13px;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+select,
+input {
+  border: 1px solid #c4cbc0;
+  border-radius: 5px;
+  padding: 0.42rem 0.62rem;
+  background: #fffcf5;
+}
+button {
+  cursor: pointer;
+  color: #203932;
+}
+button:hover,
+button[aria-pressed="true"],
+button.active {
+  background: #ddeddb;
+  border-color: #638b77;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(155px, 17%) minmax(320px, 1fr) minmax(
+      280px,
+      30%
+    );
+  min-height: 92vh;
+}
+aside,
+.inspector,
+article {
+  padding: clamp(14px, 2vw, 32px);
+  min-width: 0;
+}
+aside {
+  background: #e8ece2;
+}
+aside button,
+nav button {
+  width: 100%;
+  text-align: left;
+  margin: 3px 0;
+}
+aside .section button {
+  width: auto;
+}
+.section {
+  justify-content: space-between;
+}
+.inspector {
+  background: #eef0e9;
+  border-left: 1px solid #cdd3c9;
+}
+h1,
+h2 {
+  margin: 0.45rem 0 0.8rem;
+}
+h1 {
+  font:
+    normal 2rem Georgia,
+    serif;
+}
+h2 {
+  font-size: 1.1rem;
+}
+hr {
+  border: 0;
+  border-top: 1px solid #c2cdbf;
+  margin: 1.4rem 0;
+}
+.paper {
+  background: #fffefa;
+  border: 1px solid #d1d5cb;
+  border-radius: 5px;
+  padding: 24px 4%;
+  min-height: 230px;
+  box-shadow: 0 3px 12px #20383209;
+}
+.paper input {
+  display: block;
+  font:
+    15px/1.7 "Courier Prime",
+    monospace;
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 3px;
+}
+.paper input:focus {
+  outline: 1px solid #829f91;
+}
+.paper .Heading,
+.paper .Character,
+.paper .Transition {
+  text-transform: uppercase;
+}
+.paper .Heading {
+  font-weight: bold;
+}
+.paper .Character {
+  margin-left: 28%;
+  width: 72%;
+}
+.paper .Dialogue,
+.paper .Parenthetical {
+  margin-left: 15%;
+  width: 80%;
+}
+.hint,
+#rights {
+  font-size: 12px;
+  color: #536457;
+}
+#boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(162px, 1fr));
+  gap: 12px;
+}
+.card {
+  padding: 7px;
+  border: 1px solid #b8c5bc;
+  background: #fefdf8;
+  border-radius: 7px;
+}
+.card.active {
+  outline: 2px solid #397558;
+}
+.card button {
+  margin: 2px;
+}
+.card canvas,
+canvas#board {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 3px;
+}
+.card strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.tools {
+  flex-wrap: wrap;
+  margin: 0.6rem 0;
+}
+.inspector label {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 3px;
+  margin: 0.5rem 0;
+  font-size: 13px;
+}
+.inspector input,
+.inspector select {
+  width: 100%;
+  min-width: 0;
+}
+input[type="range"] {
+  accent-color: #447463;
+}
+.inspector .section span {
+  font: 13px monospace;
+}
+#board {
+  touch-action: none;
+}
+.card:focus {
+  outline: 2px solid #397558;
+}
+dialog {
+  width: min(800px, 90vw);
+  border-radius: 8px;
+  border: 0;
+}
+dialog::backdrop {
+  background: #11251fbc;
+}
+#screen > * {
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  background: #14211d;
+}
+#screen {
+  aspect-ratio: 16/9;
+  background: #14211d;
+}
+#screen canvas {
+  display: block;
+}
+#playInfo {
+  white-space: pre-line;
+}
+@media (max-width: 880px) {
+  main {
+    grid-template-columns: 150px 1fr;
+  }
+  .inspector {
+    grid-column: 2;
+  }
+}
+@media (max-width: 600px) {
+  main {
+    display: block;
+  }
+  header input {
+    width: 45%;
+  }
+  .paper {
+    padding: 12px;
+  }
+  aside nav {
+    display: flex;
+    overflow: auto;
+  }
+  aside nav button {
+    width: auto;
+    min-width: 110px;
+  }
+  aside > button {
+    width: auto;
+  }
+  .inspector {
+    border: 0;
+  }
+  header #status {
+    margin-left: 0;
+  }
+}
+.paper textarea {
+  display: block;
+  resize: none;
+  width: 100%;
+  font:
+    15px/1.7 "Courier Prime",
+    monospace;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 3px;
+  overflow: hidden;
+}
+.paper textarea:focus {
+  outline: 1px solid #829f91;
+}
+.paper .linked {
+  border-left: 3px solid #91b19d;
+}
+aside .tools {
+  display: flex;
+  gap: 4px;
+}
+aside .tools button {
+  width: auto;
+  font-size: 12px;
+}
+.card img {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: contain;
+  display: block;
+  background: #172621;
+  border-radius: 3px;
+}
