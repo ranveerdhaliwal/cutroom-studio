@@ -8,103 +8,394 @@
   </head>
   <body>
     <header>
-      <strong>◩ Cutroom</strong
-      ><input id="title" aria-label="Film title" maxlength="100" /><span
-        id="status"
-        role="status"
-      ></span
-      ><button id="save">Export project</button
-      ><button id="new">New project</button
-      ><button id="load">Open project</button>
+      <strong class="brand"><i aria-hidden="true"></i> Cutroom</strong>
+      <button id="projects" hidden>‹ Projects</button>
+      <input hidden id="title" aria-label="Film title" maxlength="100" />
+      <span id="status" role="status"></span>
+      <div id="homeTools" class="tools">
+        <button id="load">Import project</button
+        ><button class="accent" id="new">+ New project</button>
+      </div>
+      <div id="editTools" hidden class="tools">
+        <details class="menu" id="exports">
+          <summary>Export ▾</summary>
+          <div>
+            <button id="save">Export project</button
+            ><button id="pdf">Screenplay PDF</button
+            ><button id="fountain">Export screenplay</button
+            ><button id="handoff">Export Resolve timeline</button>
+          </div>
+        </details>
+        <button id="preview" class="accent">▶ Play film</button>
+      </div>
     </header>
-    <main>
-      <aside>
+    <section id="library">
+      <div class="shelfTitle">
+        <h1>Projects</h1>
+        <input
+          id="search"
+          type="search"
+          placeholder="Find a project"
+          aria-label="Search saved projects"
+        />
+      </div>
+      <div id="savedFilms" class="gallery"></div>
+      <div id="recover"></div>
+      <div class="shelfTitle">
+        <h2>Examples</h2>
+        <span>Open an editable copy</span>
+      </div>
+      <div id="examples" class="gallery"></div>
+      <p class="hint">
+        Projects and attached media live in this browser. Export a project to
+        back up your script, boards and camera setups.
+      </p>
+    </section>
+    <main hidden>
+      <div id="mobileTabs" class="tools">
+        <button data-pane="write">Script</button
+        ><button data-pane="view">Preview</button
+        ><button data-pane="adjust">Controls</button>
+      </div>
+      <article id="writing">
         <div class="section">
-          <h2>Scenes</h2>
-          <button id="addScene" aria-label="Add scene">+</button>
+          <h2>Screenplay</h2>
+          <select id="scriptMode" aria-label="Screenplay view">
+            <option value="pages">Pages</option>
+            <option value="continuous">Continuous</option>
+            <option value="compact">Compact</option></select
+          ><button id="focusPdf">Export PDF</button
+          ><button id="focusWriting" title="Distraction-free writing">
+            Focus</button
+          ><select id="element" aria-label="Screenplay element"></select>
         </div>
-        <nav id="scenes"></nav>
-        <div class="tools">
-          <button id="earlier">Earlier</button><button id="later">Later</button
-          ><button id="removeScene">Remove scene</button>
-        </div>
-        <hr />
-        <button id="sfExample">Open SF example</button
-        ><button id="preview">▶ Preview rough cut</button
-        ><button id="handoff">Export Resolve timeline</button
-        ><button id="fountain">Export screenplay</button
-        ><button id="research">Import research selects</button>
-      </aside>
-      <article>
-        <div class="section">
-          <h1>Screenplay</h1>
-          <select id="element" aria-label="Screenplay element"></select>
+        <div class="sceneBar">
+          <button id="previousScene" aria-label="Previous scene">‹</button>
+          <select id="scenes" aria-label="Current scene"></select>
+          <button id="nextScene" aria-label="Next scene">›</button>
+          <details class="menu">
+            <summary aria-label="Scene actions">•••</summary>
+            <div>
+              <button id="addScene">+ Add scene</button
+              ><button id="earlier">Move earlier</button
+              ><button id="later">Move later</button
+              ><button id="removeScene">Remove scene</button>
+              <label><input id="countdown" type="checkbox" /> Countdown</label>
+            </div>
+          </details>
         </div>
         <div class="paper" id="script"></div>
-        <p class="hint">
-          Enter continues the script · Tab changes element · Shift+Tab cycles
-          back
-        </p>
+        <div id="pageBar">
+          <button id="pagePrev" aria-label="Previous page">‹</button
+          ><label
+            >Page
+            <input
+              type="number"
+              id="pageNo"
+              min="1"
+              aria-label="Page number" /></label
+          ><span id="pageCount"></span
+          ><button id="pageNext" aria-label="Next page">›</button>
+          <select id="zoom" aria-label="Page zoom">
+            <option value="auto">Auto</option>
+            <option value="fit">Fit page</option>
+            <option value="0.75">75%</option>
+            <option value="1">100%</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150%</option>
+          </select>
+          <button
+            id="breakPage"
+            title="Toggle a page break before the selected element"
+          >
+            Break
+          </button>
+          <span
+            id="runtime"
+            title="Screenplay estimate at one minute per page"
+          ></span>
+        </div>
         <datalist id="names"></datalist><datalist id="places"></datalist>
+      </article>
+      <div
+        id="scriptSplit"
+        class="divider vertical"
+        role="separator"
+        tabindex="0"
+        aria-orientation="vertical"
+        aria-label="Screenplay width"
+      ></div>
+      <section class="inspector">
+        <section id="composer">
+          <div class="desk">
+            <div class="imageArea">
+              <div class="section" id="shotHead">
+                <span id="shotNumber"></span>
+                <div class="tools modes">
+                  <button id="footage" hidden>Footage</button
+                  ><button id="stage">3D stage</button
+                  ><button id="paper">Blank canvas</button
+                  ><button hidden id="reference">Image</button>
+                </div>
+                <button id="expand">Expand</button>
+              </div>
+              <div id="viewer">
+                <img id="sourceStill" alt="Selected footage" hidden /><video
+                  id="localClip"
+                  playsinline
+                  controls
+                  hidden
+                ></video>
+                <canvas
+                  id="board"
+                  width="1152"
+                  height="648"
+                  aria-label="Shot drawing and perspective preview"
+                ></canvas>
+              </div>
+              <div class="tools toolbar">
+                <button class="sceneOnly" data-tool="orbit">Orbit</button
+                ><button class="sceneOnly" data-tool="aim">Aim</button>
+                <button id="ink" data-tool="ink">Draw</button
+                ><button data-tool="erase">Erase</button>
+                <button id="undo">Undo</button><button id="redo">Redo</button
+                ><button id="clear">Clear ink</button
+                ><button id="guides">Thirds</button>
+              </div>
+              <div id="brush" hidden>
+                <input
+                  type="color"
+                  aria-label="Ink color"
+                  id="colour"
+                  value="#1e2935"
+                /><select id="weight" aria-label="Brush width">
+                  <option value="1">Fine</option>
+                  <option value="3" selected>Pencil</option>
+                  <option value="7">Marker</option>
+                  <option value="18">Broad</option>
+                </select>
+              </div>
+              <div id="imageTools" hidden>
+                <button id="imageFit">Fill frame</button
+                ><button id="removeImage">Remove image</button>
+              </div>
+              <div id="readout"></div>
+              <div class="tools shotTools">
+                <button id="prevBoard">‹ Previous</button
+                ><button id="nextBoard">Next ›</button
+                ><button id="angle" class="sceneOnly">+ New angle</button>
+              </div>
+              <p id="currentCue"></p>
+              <div class="sceneOnly viewShelf">
+                <div class="section">
+                  <h3>Camera library</h3>
+                  <button id="revertView">Undo camera</button
+                  ><button id="saveView">+ Save view</button>
+                </div>
+                <div id="views"></div>
+              </div>
+            </div>
+            <div
+              id="planSplit"
+              class="divider vertical"
+              role="separator"
+              tabindex="0"
+              aria-orientation="vertical"
+              aria-label="Floor plan width"
+            ></div>
+            <div class="settings">
+              <div class="tools tabs">
+                <button data-tab="lensTab">Camera</button
+                ><button data-tab="cast">Actors</button
+                ><button data-tab="object">Set</button
+                ><button data-tab="detailsTab">Shot</button>
+              </div>
+              <div class="controlBody">
+                <div id="planBox">
+                  <div class="section">
+                    <h3>Floor plan</h3>
+                    <label
+                      ><span
+                        ><input type="checkbox" id="grid" /> Floor grid</span
+                      ></label
+                    >
+                  </div>
+                  <canvas
+                    id="plan"
+                    width="680"
+                    height="330"
+                    aria-label="Top view of camera, actors and prop"
+                  ></canvas>
+                  <p id="planHint">Drag CAM or an actor</p>
+                  <label
+                    >Backdrop<select id="backdrop">
+                      <option value="studio">Studio</option>
+                      <option value="bay">Bay at dusk</option>
+                    </select></label
+                  >
+                </div>
+                <div id="scope">
+                  <div class="tools">
+                    <button id="allShots">Entire scene</button
+                    ><button id="oneShot">This shot</button
+                    ><button id="useSet">Use shared set</button>
+                  </div>
+                  <p id="scopeHint"></p>
+                </div>
+                <section id="lensTab">
+                  <div class="tools">
+                    <select id="cameraActor" aria-label="Subject"></select
+                    ><select id="frameActor" aria-label="Frame selected actor">
+                      <option value="">Frame actor…</option>
+                      <option value="wide">Full body</option>
+                      <option value="medium">Medium</option>
+                      <option value="close">Close-up</option>
+                      <option value="over">Over shoulder</option>
+                    </select>
+                  </div>
+                  <div class="parameters" id="camera"></div>
+                  <button id="resetCamera">Reset camera</button>
+                </section>
+                <section id="cast">
+                  <button id="prop">+ Actor</button>
+                  <div id="castInfo">
+                    <div class="tools">
+                      <select id="who" aria-label="Selected actor"></select
+                      ><input
+                        id="costume"
+                        type="color"
+                        title="Shirt"
+                        aria-label="Shirt color"
+                      /><input
+                        id="skin"
+                        type="color"
+                        title="Skin"
+                        aria-label="Skin color"
+                      /><input
+                        id="hair"
+                        type="color"
+                        title="Hair"
+                        aria-label="Hair color"
+                      />
+                    </div>
+                    <div class="parameters">
+                      <label>Name<input id="actorName" maxlength="40" /></label
+                      ><label>Pose<select id="pose"></select></label>
+                    </div>
+                    <div class="parameters" id="bodyFields"></div>
+                    <div class="tools">
+                      <button id="look">Look at partner</button
+                      ><button id="mirror">Mirror pose</button
+                      ><button id="rest">Reset joints</button>
+                    </div>
+                    <div id="joints"></div>
+                    <div class="tools">
+                      <select id="poseBook" aria-label="Saved poses"></select
+                      ><button id="savePose">+ Save pose</button
+                      ><button id="forgetPose">Delete pose</button>
+                    </div>
+                    <div class="tools">
+                      <button id="actorVisible"></button
+                      ><button id="resetPerson">Use scene actor</button
+                      ><button id="removeActor">Remove actor</button>
+                    </div>
+                  </div>
+                </section>
+                <section id="object">
+                  <div class="tools">
+                    <select id="furniture" aria-label="Add set piece"></select
+                    ><button id="model">Place OBJ</button>
+                  </div>
+                  <div id="objectInfo">
+                    <div class="tools">
+                      <select id="items" aria-label="Selected prop"></select
+                      ><input
+                        id="finish"
+                        type="color"
+                        aria-label="Prop color"
+                      />
+                    </div>
+                    <button id="power">Power off</button
+                    ><label
+                      >Prop name<input id="propName" maxlength="40"
+                    /></label>
+                    <div class="parameters" id="propFields"></div>
+                    <div class="tools">
+                      <button id="propVisible"></button
+                      ><button id="resetItem">Use scene prop</button
+                      ><button id="removeProp">Remove prop</button>
+                    </div>
+                  </div>
+                </section>
+                <section id="detailsTab">
+                  <label>Shot description<input id="caption" /></label
+                  ><label>Script cue<select id="cue"></select></label
+                  ><label>Footage<select id="asset"></select></label>
+                  <div class="tools">
+                    <button id="attach">Attach video</button
+                    ><button id="source">Link source</button>
+                  </div>
+                  <label
+                    >Resolve media path<input
+                      id="path"
+                      placeholder="G:\Film\shot.mp4" /></label
+                  ><label
+                    >Source in (seconds)<input
+                      type="number"
+                      id="start"
+                      min="0"
+                      step=".01" /></label
+                  ><label
+                    >Shot duration (seconds)<input
+                      type="number"
+                      id="duration"
+                      min=".05"
+                      step=".01"
+                  /></label>
+                  <label
+                    ><span
+                      ><input type="checkbox" id="audio" style="width: auto" />
+                      Include source audio in Resolve</span
+                    ></label
+                  >
+                  <p id="rights"></p>
+                  <button id="removeShot">Remove shot</button>
+                </section>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+      <div
+        id="boardSplit"
+        class="divider horizontal"
+        role="separator"
+        aria-label="Storyboard height"
+        tabindex="0"
+      ></div>
+      <section id="strip">
         <div class="section">
-          <h1>Storyboard</h1>
-          <button id="addShot">+ Shot</button>
+          <h2>Storyboard</h2>
+          <span id="totals"></span>
+          <button
+            id="pasteImage"
+            title="Paste an image into the selected shot (Ctrl or Cmd + V)"
+          >
+            Paste image</button
+          ><button id="storyGrid">Overview</button>
+          <button id="fromShot">▶ From shot</button>
+          <details class="menu">
+            <summary>Tools ▴</summary>
+            <div>
+              <button id="resetLayout">Reset panel sizes</button
+              ><button id="coverage">Board missing cues</button
+              ><button id="matchCamera">Match previous camera</button
+              ><button id="research">Import research selects</button>
+            </div>
+          </details>
+          <button class="accent" id="addShot">+ Shot</button>
         </div>
         <div id="boards"></div>
-        <div class="tools">
-          <button id="coverage">Board missing cues</button
-          ><button id="matchCamera">Match previous camera</button>
-        </div>
-      </article>
-      <section class="inspector">
-        <div class="section">
-          <h2>Shot composition</h2>
-          <span id="shotNumber"></span>
-        </div>
-        <canvas
-          id="board"
-          width="768"
-          height="432"
-          aria-label="Shot drawing and perspective preview"
-        ></canvas>
-        <div class="tools">
-          <button id="ink">Draw</button><button id="undo">Undo stroke</button
-          ><button id="prop">Add actor</button
-          ><button id="model">Place OBJ</button>
-        </div>
-        <div id="camera"></div>
-        <button id="removeShot">Remove shot</button
-        ><label>Shot description<input id="caption" /></label
-        ><label>Script cue<select id="cue"></select></label
-        ><label>Footage<select id="asset"></select></label>
-        <div class="tools">
-          <button id="attach">Attach video</button
-          ><button id="source">Link source</button>
-        </div>
-        <label
-          >Resolve media path<input
-            id="path"
-            placeholder="G:\Film\shot.mp4" /></label
-        ><label
-          >Source in (seconds)<input
-            type="number"
-            id="start"
-            min="0"
-            step=".01" /></label
-        ><label
-          >Shot duration (seconds)<input
-            type="number"
-            id="duration"
-            min=".05"
-            step=".01"
-        /></label>
-        <label
-          ><span
-            ><input type="checkbox" id="audio" style="width: auto" /> Include
-            source audio in Resolve</span
-          ></label
-        >
-        <p id="rights"></p>
       </section>
     </main>
     <dialog id="player">
@@ -112,7 +403,11 @@
         <h2>Rough cut</h2>
         <button id="close">Close</button>
       </div>
-      <div id="screen"></div>
+      <div id="projection">
+        <div id="screen"></div>
+        <output id="clock"></output>
+        <div id="subtitle"></div>
+      </div>
       <p id="playInfo"></p>
       <div class="tools">
         <button id="prev">Previous</button><button id="pause">Pause</button

@@ -1,4 +1,22 @@
-import { sanFranciscoFilm, exampleExcerpt } from "./sf-example.js";
+import { setupReferences } from "./references.js";
+import { setupWriting } from "./writing.js";
+import { setupDividers } from "./dividers.js";
+import { prepare, staging, optics } from "./set.js";
+import { setupComposition } from "./composition.js";
+import {
+  put,
+  readLibrary,
+  examples,
+  oldKeys,
+  projectCard,
+  duration,
+  startPoint,
+} from "./projects.js";
+import {
+  sanFranciscoFilm,
+  inThePicture,
+  exampleExcerpt,
+} from "./sf-example.js";
 import { readMesh } from "./mesh.js";
 import {
   id,
@@ -13,38 +31,322 @@ import { draw } from "./camera.js";
 const $ = (s) => document.getElementById(s),
   make = (tag, text) =>
     Object.assign(document.createElement(tag), { textContent: text ?? "" });
-const storage = "cutroom.v1";
-let recovery = null;
-let film = project(),
-  locked = false;
-try {
-  const json = localStorage.getItem(storage);
-  if (!json && location.hash === "#sf") film = sanFranciscoFilm();
-  if (json) {
-    recovery = json;
-    film = validate(JSON.parse(json));
-    recovery = null;
-  }
-} catch {
-  locked = true;
-  $("status").textContent =
-    "Saved project unavailable. Export a backup before continuing.";
-}
-let sc = film.scenes[0],
-  panel = sc.shots[0],
-  active = sc.lines[0],
-  drawing = false,
-  stroke = null;
+const main = document.querySelector("main");
 const notice = (t) => ($("status").textContent = t);
-function persist() {
-  if (locked) return;
-  try {
-    localStorage.setItem(storage, JSON.stringify(film));
-    notice("Saved on this device");
-  } catch {
-    notice("Storage full · export project to save");
+let film,
+  sc,
+  panel,
+  active,
+  current,
+  entries = [],
+  saving = Promise.resolve(),
+  saveError = false,
+  pending = 0;
+let layoutChoice = null;
+function fitBoards() {
+  if (!current) return;
+  const total = sc.shots.length;
+  const multi =
+    layoutChoice ?? (innerWidth >= 1650 && innerHeight >= 950 && total > 10);
+  main.classList.toggle("overview", multi);
+  $("storyGrid").textContent = multi ? "Filmstrip" : "Overview";
+  if (multi) {
+    const columns = Math.min(
+      Math.floor((innerWidth - 28) / 122),
+      Math.max(1, Math.ceil(total / 2)),
+    );
+    const width = Math.min(
+      230,
+      Math.floor((innerWidth - 55) / columns - 8),
+      Math.max(112, Math.floor((innerHeight * 0.4 - 135) * 0.88)),
+    );
+    main.style.setProperty("--thumb", width + "px");
+    main.style.setProperty("--cols", columns);
+    main.style.setProperty(
+      "--sheet",
+      Math.ceil(56 + (total > 1 ? 2 : 1) * ((width * 9) / 16 + 33)) + "px",
+    );
   }
 }
+const writing = setupWriting({
+  state: () => ({ film, sc, panel, active }),
+  select: selectLine,
+  download,
+  refreshNames: dictionaries,
+  changed() {
+    nav();
+    cues();
+    persist();
+  },
+});
+setupDividers();
+new ResizeObserver(() => {
+  writing.resize();
+  if (current && !$("script").contains(document.activeElement))
+    writing.reveal(active);
+}).observe($("script"));
+window.addEventListener("resize", fitBoards);
+const compose = setupComposition(() => {
+  persist();
+  if (!$("composer").classList.contains("expanded")) boards();
+});
+$("expand").addEventListener("click", () => {
+  if (!$("composer").classList.contains("expanded")) {
+    boards();
+    revealShot();
+  }
+});
+function persist() {
+  const entry = current;
+  if (!entry) return;
+  entry.modified = Date.now();
+  pending++;
+  notice("Saving…");
+  saving = saving.then(async () => {
+    try {
+      entry.revision = await put(entry);
+      saveError = false;
+      delete $("status").dataset.error;
+      if (
+        current === entry &&
+        pending === 1 &&
+        $("status").textContent === "Saving…"
+      )
+        notice("Saved on this device");
+    } catch (e) {
+      saveError = true;
+      $("status").dataset.error = "true";
+      notice(
+        e.message.includes("another tab")
+          ? e.message
+          : "Save failed · export project for backup",
+      );
+    } finally {
+      pending--;
+    }
+  });
+}
+window.addEventListener("beforeunload", (e) => {
+  if (saveError || pending) {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+});
+function workspace(open) {
+  main.hidden = !open;
+  $("library").hidden = $("homeTools").hidden = open;
+  for (const key of ["editTools", "projects", "title"]) $(key).hidden = !open;
+  document.title = open
+    ? (film.title || "Untitled film") + " · Cutroom"
+    : "Projects · Cutroom";
+}
+function listFilms() {
+  const query = $("search").value.trim().toLowerCase(),
+    host = $("savedFilms");
+  host.replaceChildren();
+  for (const e of entries) {
+    if (!(e.film.title || "Untitled film").toLowerCase().includes(query))
+      continue;
+    const box = make("div");
+    box.className = "project";
+    box.append(projectCard(e, () => openEntry(e)));
+    const copy = button("Duplicate", () => {
+      const p = structuredClone(e.film);
+      p.title = (p.title || "Untitled film") + " · copy";
+      createFilm(p, {
+        sceneId: e.sceneId,
+        shotId: e.shotId,
+        files: { ...e.files },
+        legacy: e.legacy,
+      });
+    });
+    copy.className = "duplicate";
+    box.append(copy);
+    host.append(box);
+  }
+  if (!host.children.length)
+    host.append(
+      make(
+        "p",
+        query
+          ? "No saved projects match."
+          : "Create a project or start with an example below.",
+      ),
+    );
+}
+$("search").oninput = listFilms;
+function createFilm(p, options = {}) {
+  const entry = {
+    id: id(),
+    revision: 0,
+    modified: Date.now(),
+    files: {},
+    film: p,
+    ...options,
+  };
+  openEntry(entry);
+  persist();
+}
+function openEntry(e, remember = true) {
+  current = e;
+  film = e.film;
+  film.scenes.forEach(prepare);
+  sc = film.scenes.find((s) => s.id === e.sceneId) ?? film.scenes[0];
+  panel = sc.shots.find((b) => b.id === e.shotId) ?? sc.shots[0];
+  active = sc.lines.find((l) => l.id === panel.cue) ?? sc.lines[0];
+  notice("");
+  if (remember) history.pushState({ project: e.id }, "", location.pathname);
+  workspace(true);
+  layoutChoice = null;
+  main.classList.remove("overview");
+  $("storyGrid").textContent = "Overview";
+  pane("write");
+  render();
+  $("script").scrollTop = 0;
+  requestAnimationFrame(revealShot);
+}
+async function library(start = false) {
+  await saving;
+  if (saveError) {
+    if (
+      !confirm(
+        "These changes have not been saved. Return to Projects and discard them?",
+      )
+    )
+      return;
+    saveError = false;
+  }
+  if ($("composer").classList.contains("expanded")) $("expand").click();
+  if ($("player").open) $("player").close();
+  for (const menu of document.querySelectorAll("details.menu"))
+    menu.open = false;
+  if (current) writing.focusView(false);
+  releaseSource();
+  current = null;
+  film = null;
+  workspace(false);
+  notice("");
+  $("search").value = "";
+  let bad = [];
+  try {
+    ({ entries, bad } = await readLibrary());
+  } catch {
+    entries = [];
+    notice("Browser storage unavailable · export your work before leaving.");
+  }
+  $("recover").replaceChildren(
+    ...bad.map(({ key, raw }) =>
+      button("Download unreadable save · " + key, () =>
+        download(key + ".json", raw, "application/json"),
+      ),
+    ),
+  );
+  listFilms();
+  $("examples").replaceChildren(
+    ...examples.map(({ make, note, scene, shot }, i) => {
+      const sample = make(),
+        sceneId = sample.scenes[scene].id,
+        shotId = sample.scenes[scene].shots[shot].id;
+      const card = projectCard(
+        { film: sample, sceneId, shotId },
+        () => {
+          const p = make();
+          createFilm(p, {
+            sceneId: p.scenes[scene].id,
+            shotId: p.scenes[scene].shots[shot].id,
+          });
+        },
+        note,
+      );
+      if (!i) card.id = "sfExample";
+      return card;
+    }),
+  );
+  const launch = new URLSearchParams(location.search);
+  const legacy = launch.has("signal")
+    ? oldKeys[2]
+    : launch.has("blocking")
+      ? oldKeys[1]
+      : location.hash === "#sf"
+        ? oldKeys[0]
+        : null;
+  if (start && (legacy || history.state?.project)) {
+    const target = legacy ?? history.state.project;
+    let match = entries.find((e) => e.id === target);
+    if (!match && legacy && !bad.some((e) => e.key === target)) {
+      const p = (legacy === oldKeys[1] ? inThePicture : sanFranciscoFilm)();
+      match = {
+        id: target,
+        film: p,
+        files: {},
+        revision: 0,
+        modified: Date.now(),
+      };
+    }
+    if (match) {
+      if (legacy && legacy !== oldKeys[0] && !match.sceneId)
+        Object.assign(match, startPoint(match.film));
+      history.replaceState({ project: target }, "", location.pathname);
+      openEntry(match, false);
+      if (!match.revision) persist();
+      return;
+    }
+  }
+  history.replaceState(null, "", location.pathname);
+}
+$("projects").onclick = () => library();
+window.onpopstate = () => library(true);
+document.addEventListener("click", (e) => {
+  for (const menu of document.querySelectorAll("details.menu[open]"))
+    if (!menu.contains(e.target) || e.target.closest("button"))
+      menu.open = false;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape")
+    for (const menu of document.querySelectorAll("details.menu"))
+      menu.open = false;
+});
+function pane(name) {
+  main.dataset.pane = name;
+  requestAnimationFrame(revealShot);
+  for (const btn of document.querySelectorAll("[data-pane]"))
+    btn.setAttribute("aria-pressed", btn.dataset.pane === name);
+}
+for (const btn of document.querySelectorAll("[data-pane]"))
+  btn.onclick = () => pane(btn.dataset.pane);
+function revealShot() {
+  if (!current || main.hidden || $("composer").classList.contains("expanded"))
+    return;
+  const selected = $("boards").querySelector(".active");
+  selected?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const line = $("script").querySelector(".linked");
+  if (line && !$("script").contains(document.activeElement)) {
+    const rect = line.getBoundingClientRect(),
+      box = $("script").getBoundingClientRect();
+    if (rect.top < box.top + 12 || rect.bottom > box.bottom - 8)
+      $("script").scrollTop += rect.top - box.top - box.height * 0.33;
+  }
+}
+$("boards").addEventListener(
+  "wheel",
+  (e) => {
+    const host = $("boards");
+    if (
+      host.scrollWidth > host.clientWidth &&
+      Math.abs(e.deltaY) > Math.abs(e.deltaX)
+    ) {
+      e.preventDefault();
+      host.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 15 : 1);
+    }
+  },
+  { passive: false },
+);
+$("storyGrid").onclick = () => {
+  layoutChoice = !main.classList.contains("overview");
+  fitBoards();
+  revealShot();
+};
+
 function button(label, action) {
   const b = make("button", label);
   b.onclick = action;
@@ -58,19 +360,33 @@ function heading(s) {
   return s.lines.find((l) => l.type === "Heading")?.text || "Untitled scene";
 }
 function nav() {
-  $("scenes").replaceChildren(
-    ...film.scenes.map((s, i) => {
-      const b = button(i + 1 + "  " + heading(s), () => {
-        sc = s;
-        panel = s.shots[0];
-        active = s.lines[0];
-        render();
-      });
-      b.classList.toggle("active", sc === s);
-      return b;
-    }),
+  const index = film.scenes.indexOf(sc);
+  options(
+    $("scenes"),
+    film.scenes.map((s, i) => [
+      s.id,
+      i + 1 + " / " + film.scenes.length + "   " + heading(s),
+    ]),
+    sc.id,
   );
+  $("scenes").title = heading(sc);
+  $("earlier").disabled = $("previousScene").disabled = !index;
+  $("later").disabled = $("nextScene").disabled =
+    index === film.scenes.length - 1;
 }
+function selectScene(s) {
+  sc = s;
+  panel = s.shots[0];
+  active = s.lines[0];
+  $("script").scrollTop = 0;
+  render();
+}
+$("scenes").onchange = (e) =>
+  selectScene(film.scenes.find((s) => s.id === e.target.value));
+$("previousScene").onclick = () =>
+  selectScene(film.scenes[film.scenes.indexOf(sc) - 1]);
+$("nextScene").onclick = () =>
+  selectScene(film.scenes[film.scenes.indexOf(sc) + 1]);
 function dictionaries() {
   for (const [key, typ] of [
     ["places", "Heading"],
@@ -87,94 +403,40 @@ function dictionaries() {
   }
 }
 function cues() {
-  for (const el of $("script").querySelectorAll("[data-line]"))
-    el.classList.toggle("linked", el.dataset.line === panel.cue);
+  $("currentCue").textContent =
+    sc.lines.find((l) => l.id === panel.cue)?.text || panel.caption;
+  writing.highlight();
   options(
     $("cue"),
     sc.lines.map((l) => [l.id, l.text.slice(0, 55) || l.type]),
     panel.cue,
   );
 }
+function selectLine(scene, line, follow) {
+  const switched = scene !== sc;
+  sc = scene;
+  active = line;
+  $("element").value = line.type;
+  const next = sc.lines[sc.lines.indexOf(line) + 1];
+  const cue =
+    line.type === "Character" && next?.type === "Dialogue" ? next : line;
+  const linked = sc.shots.find((b) => b.cue === cue.id);
+  if (switched || (follow && linked && panel.cue !== cue.id)) {
+    panel = linked ?? sc.shots[0];
+    if (switched) {
+      nav();
+      boards();
+    } else highlight();
+    inspector(false, true);
+  }
+}
 function script(focus = false) {
-  dictionaries();
   options(
     $("element"),
     types.map((t) => [t, t]),
     active.type,
   );
-  $("script").replaceChildren(
-    ...sc.lines.map((l, i) => {
-      const single = ["Heading", "Character"].includes(l.type),
-        field = make(single ? "input" : "textarea");
-      field.className = l.type;
-      field.value = l.text;
-      field.placeholder = l.type;
-      field.dataset.line = l.id;
-      field.setAttribute("aria-label", l.type);
-      if (single)
-        field.setAttribute("list", l.type === "Heading" ? "places" : "names");
-      function resize() {
-        if (!single) {
-          field.style.height = "auto";
-          field.style.height = field.scrollHeight + 2 + "px";
-        }
-      }
-      requestAnimationFrame(resize);
-      field.onfocus = () => {
-        active = l;
-        $("element").value = l.type;
-      };
-      field.oninput = () => {
-        l.text = field.value;
-        resize();
-        nav();
-        cues();
-        persist();
-      };
-      field.onblur = dictionaries;
-      field.onkeydown = (e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          $("element").focus();
-          return;
-        }
-        if (e.key === "Tab") {
-          e.preventDefault();
-          l.type =
-            types[
-              (types.indexOf(l.type) + (e.shiftKey ? 5 : 1)) % types.length
-            ];
-        } else if (e.key === "Enter" && !e.isComposing) {
-          e.preventDefault();
-          const tail = l.text.slice(field.selectionEnd);
-          l.text = l.text.slice(0, field.selectionStart);
-          const type =
-            {
-              Character: "Dialogue",
-              Parenthetical: "Dialogue",
-              Dialogue: "Character",
-              Transition: "Heading",
-            }[l.type] || "Action";
-          active = { id: id(), type, text: tail };
-          sc.lines.splice(i + 1, 0, active);
-        } else if (e.key === "Backspace" && !l.text && i) {
-          e.preventDefault();
-          active = sc.lines[i - 1];
-          sc.lines.splice(i, 1);
-          for (const b of sc.shots) if (b.cue === l.id) b.cue = active.id;
-        } else return;
-        nav();
-        script(true);
-        cues();
-        persist();
-      };
-      return field;
-    }),
-  );
-  if (focus)
-    $("script")
-      .querySelector('[data-line="' + CSS.escape(active.id) + '"]')
-      .focus();
+  writing.render(focus);
 }
 function move(from, to) {
   if (to < 0 || to >= sc.shots.length) return;
@@ -183,28 +445,46 @@ function move(from, to) {
   inspector();
   persist();
 }
+$("countdown").onchange = (e) => {
+  sc.countdown = e.target.checked;
+  persist();
+};
+function highlight() {
+  for (const [i, card] of [...$("boards").children].entries())
+    card.classList.toggle("active", sc.shots[i] === panel);
+}
 function boards() {
+  fitBoards();
+  $("totals").textContent =
+    sc.shots.length +
+    (sc.shots.length === 1 ? " shot" : " shots") +
+    " · " +
+    duration(sc.shots);
+  $("countdown").checked = !!sc.countdown;
   $("boards").replaceChildren(
     ...sc.shots.map((b, i) => {
       const card = make("div");
       card.draggable = true;
       card.className = "card" + (b === panel ? " active" : "");
       card.tabIndex = 0;
+      card.title = b.caption;
       const cv = make("canvas");
       cv.width = 320;
       cv.height = 180;
-      draw(cv, b);
+
       const excerpt = exampleExcerpt(
         film.assets.find((a) => a.id === b.asset),
         b,
       );
-      const frame = excerpt
-        ? Object.assign(make("img"), { src: excerpt.still, alt: b.caption })
-        : cv;
+      const frame =
+        excerpt && !b.paper && !b.strokes.length
+          ? Object.assign(make("img"), { src: excerpt.still, alt: b.caption })
+          : cv;
+      if (frame === cv) draw(cv, staging(sc, b));
       card.append(
         frame,
         make("strong", i + 1 + ". " + (b.caption || "Untitled shot")),
-        make("small", b.duration + " s"),
+        make("small", Number(b.duration.toFixed(2)) + " s"),
       );
       const controls = make("div");
       controls.append(
@@ -220,11 +500,21 @@ function boards() {
       card.append(controls);
       card.onclick = () => {
         panel = b;
-        boards();
+        highlight();
         inspector();
       };
       card.onkeydown = (e) => {
-        if (e.target === card && e.key === "Enter") card.click();
+        if (e.target !== card) return;
+        if (e.key === "Enter") card.click();
+        if (["ArrowRight", "ArrowLeft"].includes(e.key)) {
+          e.preventDefault();
+          const next =
+            $("boards").children[i + (e.key === "ArrowRight" ? 1 : -1)];
+          if (next) {
+            next.focus();
+            next.click();
+          }
+        }
       };
       card.ondragstart = (e) => e.dataTransfer.setData("text/plain", b.id);
       card.ondragover = (e) => e.preventDefault();
@@ -239,10 +529,46 @@ function boards() {
     }),
   );
 }
-function inspector() {
-  $("shotNumber").textContent = "Shot " + (sc.shots.indexOf(panel) + 1);
+function stepShot(delta) {
+  const next = sc.shots[sc.shots.indexOf(panel) + delta];
+  if (!next) return;
+  panel = next;
+  highlight();
+  inspector();
+}
+$("prevBoard").onclick = () => stepShot(-1);
+$("nextBoard").onclick = () => stepShot(1);
+$("angle").onclick = () => {
+  const next = shot(panel.cue, panel.caption + " · alternate angle");
+  next.camera = optics(panel.camera);
+  if (panel.changes) next.changes = structuredClone(panel.changes);
+  if (panel.isolated) {
+    next.isolated = structuredClone(panel.isolated);
+    for (const obj of [...next.isolated.cast, ...next.isolated.props])
+      obj.id = id();
+  }
+  next.duration = panel.duration;
+  sc.shots.splice(sc.shots.indexOf(panel) + 1, 0, next);
+  panel = next;
+  boards();
+  inspector();
+  persist();
+};
+function inspector(focusProp = false, writingNow = false) {
+  $("prevBoard").disabled = panel === sc.shots[0];
+  $("nextBoard").disabled = panel === sc.shots.at(-1);
+  $("shotNumber").textContent =
+    "Shot " + (sc.shots.indexOf(panel) + 1) + " / " + sc.shots.length;
+  if (!writingNow && !$("script").contains(document.activeElement)) {
+    active = sc.lines.find((l) => l.id === panel.cue) ?? sc.lines[0];
+    $("element").value = active.type;
+  }
+  const moved = current.sceneId !== sc.id || current.shotId !== panel.id;
+  current.sceneId = sc.id;
+  current.shotId = panel.id;
+  if (moved) persist();
   cues();
-  draw($("board"), panel);
+
   $("caption").value = panel.caption;
   $("start").value = panel.start;
   $("duration").value = panel.duration;
@@ -276,43 +602,13 @@ function inspector() {
   }
   $("audio").disabled = !a;
   $("audio").checked = !!a && a.audio !== false;
-  $("camera").replaceChildren();
-  const camera = panel.camera;
-  camera.depths ??= camera.actors.map((_, i) => (i % 2) * 1.5);
-  const controls = [
-    [camera, "lens", "Lens · mm", 18, 120, 1],
-    [camera, "distance", "Camera distance · m", 2, 18, 0.1],
-    [camera, "height", "Camera height · m", 0.2, 3, 0.1],
-    [camera, "yaw", "Camera orbit · °", -80, 80, 1],
-  ];
-  for (const [i] of camera.actors.entries()) {
-    controls.push(
-      [camera.actors, i, "Actor " + (i + 1) + " across · m", -4, 4, 0.1],
-      [camera.depths, i, "Actor " + (i + 1) + " depth · m", -4, 8, 0.1],
-    );
-  }
-  if (panel.mesh)
-    controls.push(
-      [panel.mesh, "x", "Prop across · m", -6, 6, 0.1],
-      [panel.mesh, "z", "Prop depth · m", -6, 6, 0.1],
-      [panel.mesh, "size", "Prop size · m", 0.1, 8, 0.1],
-    );
-  for (const [target, key, label, min, max, step] of controls) {
-    const wrap = make("label"),
-      range = make("input"),
-      caption = make("span");
-    Object.assign(range, { type: "range", min, max, step, value: target[key] });
-    caption.textContent = label + "  " + range.value;
-    range.oninput = () => {
-      target[key] = Number(range.value);
-      caption.textContent = label + "  " + range.value;
-      draw($("board"), panel);
-      boards();
-      persist();
-    };
-    wrap.append(caption, range);
-    $("camera").append(wrap);
-  }
+  compose(panel, sc, focusProp);
+  displaySource(a);
+  if (writingNow)
+    $("boards")
+      .querySelector(".active")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  else requestAnimationFrame(revealShot);
 }
 $("audio").onchange = (e) => {
   const a = film.assets.find((x) => x.id === panel.asset);
@@ -324,8 +620,9 @@ $("audio").onchange = (e) => {
 $("model").onclick = () =>
   choose(".obj", async (file) => {
     if (file.size > 2_000_000) throw Error("Choose an OBJ under 2 MB");
-    panel.mesh = readMesh(await file.text(), file.name);
-    inspector();
+    const mesh = readMesh(await file.text(), file.name);
+    (panel.isolated ?? sc.set).props.push({ ...mesh, id: id() });
+    inspector(true);
     boards();
     persist();
   });
@@ -335,6 +632,9 @@ function shiftScene(delta) {
   if (j < 0 || j >= film.scenes.length) return;
   film.scenes.splice(j, 0, film.scenes.splice(i, 1)[0]);
   nav();
+  script();
+  cues();
+  revealShot();
   persist();
 }
 $("earlier").onclick = () => shiftScene(-1);
@@ -371,6 +671,7 @@ function render() {
 }
 $("title").oninput = (e) => {
   film.title = e.target.value;
+  document.title = (film.title || "Untitled film") + " · Cutroom";
   persist();
 };
 $("element").onchange = (e) => {
@@ -382,6 +683,7 @@ $("element").onchange = (e) => {
 };
 $("addScene").onclick = () => {
   sc = scene();
+  prepare(sc);
   film.scenes.push(sc);
   panel = sc.shots[0];
   active = sc.lines[0];
@@ -391,6 +693,7 @@ $("addScene").onclick = () => {
 };
 $("addShot").onclick = () => {
   panel = shot(active.id);
+  panel.camera = optics(panel.camera);
   sc.shots.push(panel);
   boards();
   inspector();
@@ -421,52 +724,12 @@ $("asset").onchange = (e) => {
   panel.asset = e.target.value;
   panel.start = 0;
   inspector();
+  boards();
   persist();
 };
 $("path").onchange = (e) => {
   film.assets.find((a) => a.id === panel.asset).path = e.target.value.trim();
   persist();
-};
-$("prop").onclick = () => {
-  panel.camera.depths.push((panel.camera.actors.length % 2) * 1.5);
-  panel.camera.actors.push((panel.camera.actors.length % 3) + 1);
-  inspector();
-  boards();
-  persist();
-};
-$("ink").onclick = () => {
-  drawing = !drawing;
-  $("ink").setAttribute("aria-pressed", drawing);
-};
-$("undo").onclick = () => {
-  panel.strokes.pop();
-  draw($("board"), panel);
-  boards();
-  persist();
-};
-const cv = $("board");
-function point(e) {
-  const r = cv.getBoundingClientRect();
-  return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
-}
-cv.onpointerdown = (e) => {
-  if (!drawing || stroke) return;
-  cv.setPointerCapture(e.pointerId);
-  stroke = [point(e)];
-  panel.strokes.push(stroke);
-};
-cv.onpointermove = (e) => {
-  if (stroke) {
-    stroke.push(point(e));
-    draw(cv, panel);
-  }
-};
-cv.onpointerup = cv.onpointercancel = () => {
-  if (stroke) {
-    stroke = null;
-    boards();
-    persist();
-  }
 };
 function download(name, data, type) {
   const a = make("a");
@@ -491,28 +754,9 @@ function choose(accept, fn) {
 $("save").onclick = () =>
   download(
     (film.title || "Film") + ".cutroom.json",
-    locked && recovery ? recovery : JSON.stringify(film, null, 2),
+    JSON.stringify(film, null, 2),
     "application/json",
   );
-function openProject(p) {
-  film = p;
-  sc = p.scenes[0];
-  active = sc.lines[0];
-  panel = sc.shots[0];
-  locked = false;
-  recovery = null;
-  render();
-  persist();
-}
-$("sfExample").onclick = () => {
-  if (
-    !confirm(
-      "Open Paper Bridge? Export the current project first if you want to keep it.",
-    )
-  )
-    return;
-  openProject(sanFranciscoFilm());
-};
 $("coverage").onclick = () => {
   const covered = new Set(sc.shots.map((b) => b.cue));
   const missing = sc.lines.filter(
@@ -523,7 +767,11 @@ $("coverage").onclick = () => {
   );
   if (!missing.length)
     return notice("Every action and dialogue cue has a board");
-  const added = missing.map((l) => shot(l.id, l.text.trim()));
+  const added = missing.map((l) => {
+    const b = shot(l.id, l.text.trim());
+    b.camera = optics(b.camera);
+    return b;
+  });
   sc.shots.push(...added);
   panel = added[0];
   boards();
@@ -534,22 +782,19 @@ $("matchCamera").onclick = () => {
   const seq = film.scenes.flatMap((s) => s.shots),
     i = seq.indexOf(panel);
   if (i === 0) return notice("Select a shot after the opening shot");
-  panel.camera = structuredClone(seq[i - 1].camera);
+  panel.camera = optics(seq[i - 1].camera);
   boards();
   inspector();
   persist();
 };
 $("new").onclick = () => {
-  if (confirm("Start a new film? Export the current project to keep it."))
-    openProject(project());
+  createFilm(project());
+  $("title").select();
 };
 $("load").onclick = () =>
-  choose(".json", async (f) => {
-    const p = validate(JSON.parse(await f.text()));
-    if (!confirm("Replace the current local project with " + p.title + "?"))
-      return;
-    openProject(p);
-  });
+  choose(".json", async (f) =>
+    createFilm(validate(JSON.parse(await f.text()))),
+  );
 $("fountain").onclick = () =>
   download(
     film.title + ".fountain",
@@ -610,10 +855,16 @@ $("attach").onclick = () =>
         url: "",
         rights: "Local file · rights unreviewed",
       };
-    await media(a.id, f);
+    const owner = current,
+      board = panel,
+      key = id();
+    await media(key, f);
+    if (current !== owner || panel !== board) return;
+    current.files = { ...current.files, [a.id]: key };
     if (!film.assets.includes(a)) film.assets.push(a);
     panel.asset = a.id;
     inspector();
+    boards();
     persist();
   });
 $("source").onclick = () => {
@@ -724,7 +975,29 @@ async function show(i) {
   const fallback = make("canvas");
   fallback.width = 768;
   fallback.height = 432;
-  draw(fallback, b);
+  draw(fallback, staging(s, b));
+  const line = s.lines.find((l) => l.id === b.cue);
+  const speaker = s.lines[s.lines.indexOf(line) - 1];
+  $("subtitle").textContent =
+    line?.type === "Dialogue"
+      ? (speaker?.type === "Character" ? speaker.text + "  ·  " : "") +
+        line.text
+      : "";
+  const remaining = s.countdown
+    ? sequence
+        .slice(i)
+        .filter((entry) => entry.s === s)
+        .reduce((n, entry) => n + entry.b.duration, 0)
+    : 0;
+  function clock() {
+    const seconds = Math.max(0, Math.ceil(remaining - elapsed));
+    $("clock").textContent = s.countdown
+      ? String(Math.floor(seconds / 60)).padStart(2, "0") +
+        ":" +
+        String(seconds % 60).padStart(2, "0")
+      : "";
+  }
+  clock();
   $("screen").replaceChildren(fallback);
   const info = () =>
     heading(s) +
@@ -733,19 +1006,19 @@ async function show(i) {
     " / " +
     sequence.length +
     " · " +
-    b.duration +
+    Number(b.duration.toFixed(2)) +
     " s\n" +
     b.caption +
     " — " +
     (s.lines.find((l) => l.id === b.cue)?.text || "");
   $("playInfo").textContent = info();
   let blob;
-  if (a)
+  if (a && !b.paper && mediaKey(current, a))
     try {
-      blob = await media(a.id);
+      blob = await media(mediaKey(current, a));
     } catch {}
   if (g !== generation) return;
-  const excerpt = exampleExcerpt(a, b);
+  const excerpt = !b.paper && exampleExcerpt(a, b);
   if (blob || excerpt) {
     const inPoint = blob ? b.start : b.start - excerpt.offset;
     const v = make("video");
@@ -771,7 +1044,7 @@ async function show(i) {
     };
     v.src = blob ? (objectURL = URL.createObjectURL(blob)) : excerpt.video;
     $("screen").replaceChildren(v);
-  } else if (a)
+  } else if (a && !b.paper)
     $("playInfo").textContent +=
       " · Board preview; attach the local video for playback";
   last = performance.now();
@@ -786,6 +1059,7 @@ async function show(i) {
         );
       else if (clip.readyState >= 2) elapsed += (ts - last) / 1000;
     }
+    clock();
     last = ts;
     if (elapsed >= b.duration) {
       show(i + 1);
@@ -795,12 +1069,17 @@ async function show(i) {
   }
   frame = requestAnimationFrame(tick);
 }
-$("preview").onclick = () => {
+$("preview").onclick = $("fromShot").onclick = (e) => {
+  $("localClip").pause();
   sequence = film.scenes.flatMap((s) => s.shots.map((b) => ({ s, b })));
   paused = false;
   $("pause").textContent = "Pause";
   $("player").showModal();
-  show(0);
+  show(
+    e.currentTarget.id === "fromShot"
+      ? sequence.findIndex(({ b }) => b === panel)
+      : 0,
+  );
 };
 $("pause").onclick = () => {
   paused = !paused;
@@ -817,4 +1096,80 @@ $("player").onclose = () => {
   generation++;
   release();
 };
-render();
+let sourceURL,
+  sourceRequest = 0;
+function mediaKey(entry, a) {
+  return Object.hasOwn(entry.files, a.id)
+    ? entry.files[a.id]
+    : entry.legacy
+      ? a.id
+      : null;
+}
+function releaseSource() {
+  sourceRequest++;
+  const v = $("localClip");
+  if (v.hasAttribute("src")) {
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+  }
+  if (sourceURL) URL.revokeObjectURL(sourceURL);
+  sourceURL = null;
+  v.hidden = true;
+  $("sourceStill").hidden = true;
+}
+function viewFootage(on) {
+  const enabled = on && !$("footage").hidden;
+  $("composer").classList.toggle("watching", enabled);
+  $("footage").setAttribute("aria-pressed", enabled);
+  if (enabled) $("stage").setAttribute("aria-pressed", "false");
+  else $("localClip").pause();
+}
+async function displaySource(a) {
+  releaseSource();
+  const token = sourceRequest;
+  const sample = exampleExcerpt(a, panel),
+    key = a && mediaKey(current, a);
+  $("footage").hidden = !sample && !key;
+  if (sample) {
+    $("sourceStill").src = sample.still;
+    $("sourceStill").hidden = false;
+  }
+  viewFootage(!panel.paper && !panel.strokes.length);
+  if (!key) return;
+  const blob = await media(key).catch(() => null);
+  if (token !== sourceRequest) return;
+  if (!blob) {
+    $("footage").hidden = !sample;
+    if (!sample) {
+      viewFootage(false);
+      $("stage").setAttribute("aria-pressed", !panel.paper);
+    }
+    return;
+  }
+  const v = $("localClip");
+  v.src = sourceURL = URL.createObjectURL(blob);
+  v.onloadedmetadata = () => {
+    if (token === sourceRequest) v.currentTime = panel.start;
+  };
+  v.hidden = false;
+  $("sourceStill").hidden = true;
+}
+$("footage").onclick = () => {
+  if (panel.paper) $("stage").click();
+  viewFootage(true);
+};
+for (const id of ["stage", "paper", "reference"])
+  $(id).addEventListener("click", () => viewFootage(false));
+
+setupReferences({
+  selected: () => (current ? panel : null),
+  notice,
+  refresh() {
+    inspector();
+    boards();
+    persist();
+    pane("view");
+  },
+});
+library(true);

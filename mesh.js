@@ -2,6 +2,7 @@
 export function readMesh(text, name) {
   const vertices = [],
     edges = [],
+    faces = [],
     seen = new Set();
   for (const raw of text.split(/\r?\n/)) {
     const [kind, ...fields] = raw.split("#", 1)[0].trim().split(/\s+/);
@@ -19,6 +20,10 @@ export function readMesh(text, name) {
         face.some((n) => !Number.isInteger(n) || n < 0 || n >= vertices.length)
       )
         throw Error("Invalid OBJ index");
+      if (kind === "f") {
+        for (let j = 2; j < face.length; j++)
+          faces.push([face[0], face[j - 1], face[j]]);
+      }
       for (let i = 0; i < face.length - (kind === "l" ? 1 : 0); i++) {
         const p = face[i],
           q = face[(i + 1) % face.length],
@@ -29,7 +34,7 @@ export function readMesh(text, name) {
         }
       }
     }
-    if (vertices.length > 2500 || edges.length > 6000)
+    if (vertices.length > 2500 || edges.length > 6000 || faces.length > 6000)
       throw Error(
         "Choose a low-poly reference (up to 2,500 vertices and 6,000 edges)",
       );
@@ -45,6 +50,7 @@ export function readMesh(text, name) {
     name,
     vertices: vertices.map((p) => p.map((v, i) => (v - origin[i]) / extent)),
     edges,
+    faces,
     x: 1,
     z: 0,
     size: 1.5,
@@ -61,6 +67,19 @@ export function validMesh(m) {
     m.vertices.every(
       (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite),
     ) &&
+    (m.y === undefined || Number.isFinite(m.y)) &&
+    (m.angle === undefined || Number.isFinite(m.angle)) &&
+    (m.faces === undefined ||
+      (Array.isArray(m.faces) &&
+        m.faces.length <= 6000 &&
+        m.faces.every(
+          (face) =>
+            Array.isArray(face) &&
+            face.length === 3 &&
+            face.every(
+              (i) => Number.isInteger(i) && i >= 0 && i < m.vertices.length,
+            ),
+        ))) &&
     Array.isArray(m.edges) &&
     m.edges.length <= 6000 &&
     m.edges.every(

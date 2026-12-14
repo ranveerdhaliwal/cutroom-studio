@@ -1,4 +1,10 @@
-# Paper Bridge
+# The Return Channel
+
+This original supernatural thriller takes place in a fictional Pier 41 radio room. A training film leaks onto the radio. A voice from Jo's childhood has one minute to get ashore. The names, ferry incident, radio calls and berth system are invented. The two present-day waterfront inserts use editable sketches in the public edition. The private edition uses local production footage. Actor dialogue appears as preview subtitles and awaits recording.
+
+- **Narrator and archival picture.** *Port of San Francisco* (1967), San Francisco Port Commission, preserved by California Revealed. Its item rights statement is “Public Domain. No restrictions on use.” The excerpt comes from the existing offered access MP4 at 03:52.500–03:59.800 and retains the film's narration. The source was matched to SHA-256 `16ab9da1fee252eb4e38b67dfe8d9b2b524567141fa278c036815a6792cbbbeb`. [Archive item](https://archive.org/details/csf_000566) · [Item metadata](https://archive.org/metadata/csf_000566)
+
+## Earlier Paper Bridge example
 
 An 18-second screenplay and four-shot storyboard set on the San Francisco waterfront. Jo folds a paper map until Oakland touches San Francisco. Eli gets the last word. The present-day scene and dialogue are original writing for this example.
 
