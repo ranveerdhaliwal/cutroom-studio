@@ -1,3 +1,5 @@
+import { setupBackups } from "./backups.js";
+import { fountain } from "./backup-files.js";
 import { setupReferences } from "./references.js";
 import { setupWriting } from "./writing.js";
 import { setupDividers } from "./dividers.js";
@@ -96,6 +98,14 @@ $("expand").addEventListener("click", () => {
     revealShot();
   }
 });
+const backups = setupBackups({
+  current: () => current,
+  async settle() {
+    await saving;
+    if (saveError) throw Error("Export unsaved changes first.");
+  },
+  restore: (film) => createFilm(film),
+});
 function persist() {
   const entry = current;
   if (!entry) return;
@@ -105,6 +115,7 @@ function persist() {
   saving = saving.then(async () => {
     try {
       entry.revision = await put(entry);
+      backups.schedule(entry.id);
       saveError = false;
       delete $("status").dataset.error;
       if (
@@ -127,7 +138,8 @@ function persist() {
   });
 }
 window.addEventListener("beforeunload", (e) => {
-  if (saveError || pending) {
+  if (saveError || pending || backups.pending()) {
+    backups.drain();
     e.preventDefault();
     e.returnValue = true;
   }
@@ -207,6 +219,7 @@ function openEntry(e, remember = true) {
 }
 async function library(start = false) {
   await saving;
+  backups.drain();
   if (saveError) {
     if (
       !confirm(
@@ -796,28 +809,7 @@ $("load").onclick = () =>
     createFilm(validate(JSON.parse(await f.text()))),
   );
 $("fountain").onclick = () =>
-  download(
-    film.title + ".fountain",
-    film.scenes
-      .map((s) =>
-        s.lines
-          .map(
-            (l) =>
-              (({ Heading: ".", Character: "@", Action: "!", Transition: ">" })[
-                l.type
-              ] || "") +
-              (l.type === "Parenthetical" && !l.text.trim().startsWith("(")
-                ? "(" + l.text + ")"
-                : l.text) +
-              (["Dialogue", "Action", "Heading", "Transition"].includes(l.type)
-                ? "\n"
-                : ""),
-          )
-          .join("\n"),
-      )
-      .join("\n"),
-    "text/plain",
-  );
+  download(film.title + ".fountain", fountain(film), "text/plain");
 $("handoff").onclick = () => {
   try {
     download(film.title + ".fcpxml", timeline(film), "application/xml");

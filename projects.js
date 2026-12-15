@@ -40,12 +40,15 @@ const connection = new Promise((resolve, reject) => {
   req.onsuccess = () => resolve(req.result);
   req.onerror = () => reject(req.error);
 });
-export async function records() {
+export async function records(id) {
   const db = await connection;
   return new Promise((resolve, reject) => {
-    const req = db.transaction("projects").objectStore("projects").getAll();
+    const store = db.transaction("projects").objectStore("projects");
+    const req = id ? store.get(id) : store.getAll();
     req.onsuccess = () =>
-      resolve(req.result.sort((a, b) => b.modified - a.modified));
+      resolve(
+        id ? req.result : req.result.sort((a, b) => b.modified - a.modified),
+      );
     req.onerror = () => reject(req.error);
   });
 }

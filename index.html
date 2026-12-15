@@ -12,6 +12,7 @@
       <button id="projects" hidden>‹ Projects</button>
       <input hidden id="title" aria-label="Film title" maxlength="100" />
       <span id="status" role="status"></span>
+      <button id="backups" aria-haspopup="dialog"><i></i>Backups</button>
       <div id="homeTools" class="tools">
         <button id="load">Import project</button
         ><button class="accent" id="new">+ New project</button>
@@ -398,6 +399,43 @@
         <div id="boards"></div>
       </section>
     </main>
+    <dialog id="backupDialog" aria-labelledby="backupTitle">
+      <div class="section">
+        <h2 id="backupTitle">Folder backups</h2>
+        <button id="closeBackup" autofocus>Done</button>
+      </div>
+      <div class="backupPanel">
+        <strong id="folderName">Browser autosave only</strong>
+        <p id="folderState" role="status"></p>
+        <div class="tools">
+          <button id="reconnect" class="accent" hidden>Reconnect</button>
+          <button id="pickFolder" class="accent">Choose folder</button>
+          <button id="disconnect" hidden>Disconnect</button>
+        </div>
+      </div>
+      <p>
+        Choose a dedicated folder for all saved projects in this browser.
+        Includes scripts, storyboard previews, screenshots and 3D setups. Keep
+        original video files separately.
+      </p>
+      <div id="backupActions" class="tools" hidden>
+        <button id="backupNow">Back up all now</button>
+        <button id="checkpoint" class="accent">Save version</button>
+      </div>
+      <section id="historySection" hidden>
+        <h3>Version history</h3>
+        <p>
+          After edits, the latest copy updates within about 5 seconds of
+          inactivity. Changed drafts get a dated version every 15 minutes.
+          Versions stay on disk until you remove them.
+        </p>
+        <select id="backupProject" aria-label="Project on disk"></select>
+        <div id="versionList"></div>
+        <p id="restoreMessage" role="status">
+          Restoring creates a separate project.
+        </p>
+      </section>
+    </dialog>
     <dialog id="player">
       <div class="section">
         <h2>Rough cut</h2>

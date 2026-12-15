@@ -1431,3 +1431,95 @@ dialog::backdrop {
 #writing.focusWriting .section h2 {
   display: block;
 }
+
+#backups i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: #718183;
+}
+#backups[data-state="on"] i {
+  background: var(--mint);
+}
+#backups[data-state="busy"] i {
+  background: #f5cb77;
+}
+#backups[data-state="paused"] {
+  border-color: #ef996b;
+  color: #ffcca6;
+}
+#backups[data-state="paused"] i {
+  background: #ef996b;
+}
+#backupDialog {
+  width: min(530px, 94vw);
+  max-height: 90dvh;
+  color: var(--text);
+  padding: 22px;
+}
+#backupDialog[open],
+.backupPanel,
+#historySection {
+  display: grid;
+  gap: 14px;
+}
+#backupDialog p,
+#versionList small {
+  display: block;
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.55;
+}
+#backupDialog strong,
+#versionList span {
+  overflow-wrap: anywhere;
+}
+.backupPanel {
+  gap: 8px;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--rim);
+  border-radius: 8px;
+}
+#historySection {
+  border-top: 1px solid var(--rim);
+  padding-top: 16px;
+  gap: 8px;
+}
+#versionList {
+  max-height: 28dvh;
+  overflow: auto;
+}
+#versionList > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rim);
+}
+#versionList button,
+#backups {
+  flex-shrink: 0;
+}
+@media (max-width: 920px) {
+  #backups {
+    margin-left: auto;
+  }
+}
+@media (max-width: 650px) {
+  #backups i {
+    display: none;
+  }
+  #homeTools {
+    margin-left: 0;
+  }
+  #editTools {
+    flex-wrap: nowrap;
+  }
+  #title {
+    min-width: 48px;
+  }
+}

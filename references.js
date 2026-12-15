@@ -39,6 +39,7 @@ export function setupReferences({ selected, refresh, notice }) {
     const target = selected();
     if (
       !target ||
+      $("backupDialog").open ||
       $("player").open ||
       $("writing").classList.contains("focusWriting")
     )
@@ -87,9 +88,7 @@ export function setupReferences({ selected, refresh, notice }) {
 // Repaint on decode only while this particular board still owns the canvas.
 const decoded = new Map(),
   owners = new WeakMap();
-export function reference(canvas, b, repaint) {
-  owners.set(canvas, b);
-  if (!b.paper || !b.showPicture || !b.picture) return;
+function cachedImage(b) {
   let image = decoded.get(b.picture);
   if (!image) {
     image = new Image();
@@ -97,6 +96,15 @@ export function reference(canvas, b, repaint) {
     decoded.set(b.picture, image);
     if (decoded.size > 16) decoded.delete(decoded.keys().next().value);
   }
+  return image;
+}
+export async function readyReference(b) {
+  if (b.paper && b.showPicture && b.picture) await cachedImage(b).decode();
+}
+export function reference(canvas, b, repaint) {
+  owners.set(canvas, b);
+  if (!b.paper || !b.showPicture || !b.picture) return;
+  const image = cachedImage(b);
   if (!image.complete) {
     image.addEventListener(
       "load",
